@@ -2,6 +2,7 @@
 
 Context-aware Japanese furigana & kanji-to-kana reading inference runtime (JavaScript/WebGPU/WASM + lightweight ONNX-only Python package) and Firefox browser extension for the **[`didmar/ja-furigana`](https://huggingface.co/didmar/ja-furigana)** Lattice-CRF models.
 
+- **Try it live in your browser:** **[didmar.github.io/ja-furigana](https://didmar.github.io/ja-furigana/)** (downloads & caches weights once from Hugging Face; runs 100% locally).
 - **100% local inference:** Runs directly in Firefox (multi-core WASM or WebGPU) or locally via Python / Node.js ONNX Runtime — no server required.
 - **Context-aware disambiguation:** Resolves heteronyms (`生物` *なまもの* vs. *せいぶつ*, `日本橋` *にほんばし* vs. *にっぽんばし*), numeral + counter sandhi (`4月1日` *しがつついたち* vs. `1日3回` *いちにちさんかい*, `20日` *はつか*), and particle readings (`は`/`へ`/`を`).
 - **Fast split ONNX runtime:** Runs the character encoder once per window and scores pruned, length-bucketed lattice nodes (eliminating ~80% padding waste and skipping forced spans losslessly).
@@ -45,6 +46,15 @@ The extension runs 100% locally in your browser:
 1. Open `about:debugging#/runtime/this-firefox` in Firefox.
 2. Click **Load Temporary Add-on…** and select `extension/manifest.json`.
 3. Visit any Japanese web page (or click the **字(じ)** toolbar icon / press `Alt+Shift+F`).
+
+### Package `.xpi` for Permanent Firefox Install (AMO Self-Signing / Submission)
+
+```bash
+./scripts/package_xpi.sh
+# Produces dist/ja-furigana-0.1.0.xpi (~6.5 MB, excludes model weights)
+```
+
+Upload `dist/ja-furigana-0.1.0.xpi` to [addons.mozilla.org](https://addons.mozilla.org/developers/addon/submit/distribution) (*On your own* for private self-signing, or *On this site* for public listing), then drag the signed `.xpi` into Firefox so it persists across restarts.
 
 *(Offline dev tip: pass `./scripts/setup_extension.sh --from-local <exports_dir> <dicts_dir>` to bundle local weights instead of downloading from Hugging Face.)*
 

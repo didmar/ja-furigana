@@ -3,10 +3,14 @@
   "name": "ja-furigana — Japanese Furigana",
   "version": "0.1.0",
   "description": "Adds context-aware Japanese furigana to web pages, running locally in your browser.",
+  "homepage_url": "https://github.com/didmar/ja-furigana",
   "browser_specific_settings": {
     "gecko": {
       "id": "ja-furigana@didmar.dev",
-      "strict_min_version": "115.0"
+      "strict_min_version": "115.0",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
     }
   },
   "icons": {

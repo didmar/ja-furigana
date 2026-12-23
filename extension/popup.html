@@ -168,6 +168,34 @@
       font-size: 10px;
       color: var(--text);
     }
+    .cache-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border);
+    }
+    .link-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      color: #38bdf8;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .link-btn:hover:not(:disabled) {
+      background: none;
+      text-decoration: underline;
+    }
+    .link-btn:disabled {
+      color: var(--muted);
+      opacity: 0.45;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
@@ -231,6 +259,10 @@
       <input id="highlightCheck" type="checkbox" checked />
       <span>Underline low-confidence spans (&lt;70%)</span>
     </label>
+    <div class="cache-row">
+      <span id="cacheInfo">Offline cache: 0 MB</span>
+      <button id="clearCacheBtn" class="link-btn" disabled>Clear cache</button>
+    </div>
   </div>
 
   <div class="hint">

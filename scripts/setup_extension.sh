@@ -35,11 +35,10 @@ if [[ ! -f "${VENDOR_DIR}/ort.webgpu.min.js" || ! -f "${VENDOR_DIR}/ort-wasm-sim
   curl -fsSL "${ORT_URL}" | tar -xz -C "${TMP_DIR}" \
     package/dist/ort.webgpu.min.js \
     package/dist/ort-wasm-simd-threaded.jsep.mjs \
-    package/dist/ort-wasm-simd-threaded.jsep.wasm \
-    package/dist/ort-wasm-simd-threaded.mjs \
-    package/dist/ort-wasm-simd-threaded.wasm
+    package/dist/ort-wasm-simd-threaded.jsep.wasm
   cp -f "${TMP_DIR}/package/dist/"* "${VENDOR_DIR}/"
 fi
+rm -f "${VENDOR_DIR}/ort-wasm-simd-threaded.mjs" "${VENDOR_DIR}/ort-wasm-simd-threaded.wasm"
 
 # 2. Link/copy our zero-dependency JS inference runtime.
 link_or_copy "${ROOT_DIR}/web/ja_furigana_runtime.mjs" "${VENDOR_DIR}/ja_furigana_runtime.mjs"

@@ -10,7 +10,7 @@ async function getActiveTab() {
 }
 
 function renderState(state) {
-  const { modelState, models, settings, tabState } = state;
+  const { modelState, models, settings, tabState, cacheStats } = state;
 
   if (!modelsInitialized) {
     const sel = $("presetSelect");
@@ -61,6 +61,13 @@ function renderState(state) {
   $("stopBtn").classList.toggle("hidden", !isRunning);
   $("annotateBtn").disabled = !hasModels || isRunning;
   $("selectionBtn").disabled = !hasModels || isRunning;
+
+  const cacheBytes = cacheStats?.bytes || 0;
+  const cacheMb = (cacheBytes / (1024 * 1024)).toFixed(cacheBytes >= 10 * 1024 * 1024 ? 0 : 1);
+  $("cacheInfo").textContent =
+    cacheBytes > 0 ? `Offline cache: ${cacheMb} MB` : "Offline cache: empty";
+  $("clearCacheBtn").disabled =
+    cacheBytes === 0 || isRunning || modelState.status === "loading";
 
   const timingNote =
     tabState && tabState.batchesRun > 0
@@ -189,6 +196,12 @@ $("clearBtn").addEventListener("click", async () => {
     type: "CLEAR_TAB",
     tabId: currentTabId,
   });
+  await refresh();
+});
+
+$("clearCacheBtn").addEventListener("click", async () => {
+  $("clearCacheBtn").disabled = true;
+  await browser.runtime.sendMessage({ type: "CLEAR_CACHE" });
   await refresh();
 });
 

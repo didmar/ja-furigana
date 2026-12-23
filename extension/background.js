@@ -307,6 +307,51 @@ async function setBadge(tabId, text, color = "#0284c7") {
  * 2. Persistent Cache Storage (`ja-furigana-assets-v1`)
  * 3. Streaming download from Hugging Face (`didmar/ja-furigana`) with progress + caching
  */
+async function getCacheStats() {
+  if (typeof caches === "undefined") return { bytes: 0, entries: 0 };
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const keys = await cache.keys();
+    let bytes = 0;
+    for (const req of keys) {
+      const resp = await cache.match(req);
+      if (!resp) continue;
+      const cl = Number(resp.headers.get("content-length") || 0);
+      if (cl > 0) {
+        bytes += cl;
+      } else {
+        const blob = await resp.blob();
+        bytes += blob.size;
+      }
+    }
+    return { bytes, entries: keys.length };
+  } catch {
+    return { bytes: 0, entries: 0 };
+  }
+}
+
+async function clearModelCache() {
+  await disposeActiveModel();
+  lexicon = null;
+  splitter = null;
+  dictsPromise = null;
+  modelState.status = "idle";
+  modelState.presetId = null;
+  modelState.backendUsed = null;
+  modelState.gpuFallbackReason = null;
+  modelState.downloadPct = 0;
+  modelState.loadMs = 0;
+  modelState.error = null;
+  modelState.detail = "Offline model cache cleared";
+  if (typeof caches !== "undefined") {
+    try {
+      await caches.delete(CACHE_NAME);
+    } catch {
+      // Ignore cache delete errors.
+    }
+  }
+}
+
 async function fetchAssetBytes(localRelPath, hfRelPath, displayLabel) {
   // 1. Try local packaged asset first.
   if (localRelPath) {
@@ -375,7 +420,10 @@ async function fetchAssetBytes(localRelPath, hfRelPath, displayLabel) {
         remoteUrl,
         new Response(bytes, {
           status: 200,
-          headers: { "content-type": "application/octet-stream" },
+          headers: {
+            "content-type": "application/octet-stream",
+            "content-length": String(bytes.byteLength),
+          },
         })
       );
     } catch (cacheErr) {
@@ -971,7 +1019,11 @@ browser.runtime.onMessage.addListener((msg, sender) => {
 
   if (msg.type === "GET_STATE") {
     return (async () => {
-      const [models, settings] = await Promise.all([loadAvailableModels(), getSettings()]);
+      const [models, settings, cacheStats] = await Promise.all([
+        loadAvailableModels(),
+        getSettings(),
+        getCacheStats(),
+      ]);
       let tabState = null;
       if (msg.tabId != null) {
         const s = getTabState(msg.tabId);
@@ -993,8 +1045,13 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         models,
         settings,
         tabState,
+        cacheStats,
       };
     })();
+  }
+
+  if (msg.type === "CLEAR_CACHE") {
+    return clearModelCache().then(() => ({ ok: true }));
   }
 
   if (msg.type === "SAVE_SETTINGS") {
