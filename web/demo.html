@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ja-furigana — In-Browser Japanese Furigana Demo</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      padding: 1.5rem;
+    }
+    .container { max-width: 920px; margin: 0 auto; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); margin: 0 0 1.25rem; font-size: 0.92rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+    label { font-size: 0.88rem; color: var(--muted); }
+    select, textarea, button {
+      font: inherit;
+      color: var(--text);
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.45rem 0.65rem;
+    }
+    textarea { width: 100%; min-height: 110px; resize: vertical; line-height: 1.7; }
+    button {
+      background: #0284c7;
+      border-color: #0284c7;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status { font-size: 0.88rem; color: var(--accent); margin-top: 0.5rem; }
+    .ruby-out { font-size: 1.45rem; line-height: 2.35; padding: 0.75rem 0.5rem; white-space: pre-wrap; }
+    ruby rt { font-size: 0.52em; color: var(--accent); }
+    ruby.ja-furigana-low {
+      background: rgba(251, 191, 36, 0.16);
+      border-bottom: 1px dashed var(--warn);
+      border-radius: 3px;
+      padding: 0 2px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+      color: var(--muted);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.webgpu.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>ja-furigana — In-Browser Japanese Furigana</h1>
+    <p class="subtitle">
+      100% client-side Japanese kanji &amp; numeral reading prediction using split ONNX weights from
+      <a href="https://huggingface.co/didmar/ja-furigana" style="color: var(--accent)">didmar/ja-furigana</a>.
+    </p>
+
+    <div class="card">
+      <div class="row">
+        <label>
+          Model:
+          <select id="variant">
+            <option value="small-6l" selected>small-6l (77M — Fast)</option>
+            <option value="base-12l">base-12l (119M — Best)</option>
+          </select>
+        </label>
+        <label>
+          Precision:
+          <select id="precision">
+            <option value="int8" selected>INT8 (WASM / CPU)</option>
+            <option value="fp16">FP16 (WebGPU)</option>
+          </select>
+        </label>
+        <button id="loadBtn">Load Model &amp; Dictionaries</button>
+      </div>
+      <div id="status" class="status">Idle. Click "Load Model &amp; Dictionaries" to initialize.</div>
+    </div>
+
+    <div class="card">
+      <textarea id="inputText">近所のスーパーで新鮮な刺身を買ってきた。生物は傷みやすいので急いで帰った。
+4月1日の午前7時30分に3人で1,000円の本を2冊買った。
+東京メトロ銀座線に乗って日本橋へ向かった。</textarea>
+      <div class="row" style="margin-top: 0.6rem;">
+        <button id="runBtn" disabled>Annotate</button>
+        <span id="metrics" class="mono"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="rubyOut" class="ruby-out"></div>
+      <div id="bracketOut" class="mono"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      FuriganaSplitter,
+      Lexicon,
+      formatBracketed,
+      formatHtmlRuby,
+      runFuriganaDocument,
+    } from "./ja_furigana_runtime.mjs";
+
+    const HF_BASE = "https://huggingface.co/didmar/ja-furigana/resolve/main";
+    const $ = (id) => document.getElementById(id);
+
+    let lexicon = null;
+    let splitter = null;
+    let sessionPair = null;
+    let charVocab = null;
+    let kanaVocab = null;
+    let modelMeta = null;
+    let useWebgpu = false;
+
+    async function fetchGzipText(url) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
+      const stream = resp.body.pipeThrough(new DecompressionStream("gzip"));
+      return await new Response(stream).text();
+    }
+
+    $("loadBtn").addEventListener("click", async () => {
+      try {
+        $("loadBtn").disabled = true;
+        $("runBtn").disabled = true;
+        const variant = $("variant").value;
+        const prec = $("precision").value;
+        const ep = prec === "fp16" && navigator.gpu ? "webgpu" : "wasm";
+        useWebgpu = ep === "webgpu";
+
+        if (!lexicon || !splitter) {
+          $("status").textContent = "Downloading dictionaries from Hugging Face…";
+          const [lexTsv, splitTsv] = await Promise.all([
+            fetchGzipText(`${HF_BASE}/dictionaries/lexicon_v5_pruned.tsv.gz`),
+            fetchGzipText(`${HF_BASE}/dictionaries/furigana_splits.tsv.gz`),
+          ]);
+          lexicon = Lexicon.fromTsvText(lexTsv);
+          splitter = FuriganaSplitter.fromTsvText(splitTsv);
+        }
+
+        $("status").textContent = `Downloading ${variant} (${prec}, ${ep})…`;
+        const [cv, kv, meta, encBuf, scrBuf] = await Promise.all([
+          fetch(`${HF_BASE}/${variant}/char_vocab.json`).then((r) => r.json()),
+          fetch(`${HF_BASE}/${variant}/kana_vocab.json`).then((r) => r.json()),
+          fetch(`${HF_BASE}/${variant}/model_meta.json`).then((r) => r.json()),
+          fetch(`${HF_BASE}/${variant}/onnx/encoder_${prec}.onnx`).then((r) => r.arrayBuffer()),
+          fetch(`${HF_BASE}/${variant}/onnx/scorer_${prec}.onnx`).then((r) => r.arrayBuffer()),
+        ]);
+
+        const encoderSession = await ort.InferenceSession.create(new Uint8Array(encBuf), {
+          executionProviders: [ep],
+          graphOptimizationLevel: "all",
+        });
+        const scorerSession = await ort.InferenceSession.create(new Uint8Array(scrBuf), {
+          executionProviders: [ep],
+          graphOptimizationLevel: "all",
+        });
+
+        sessionPair = { encoderSession, scorerSession };
+        charVocab = cv;
+        kanaVocab = kv;
+        modelMeta = meta;
+        $("status").textContent = `Ready (${variant} ${prec} on ${ep}).`;
+        $("runBtn").disabled = false;
+      } catch (err) {
+        $("status").textContent = `Error: ${err.message}`;
+      } finally {
+        $("loadBtn").disabled = false;
+      }
+    });
+
+    $("runBtn").addEventListener("click", async () => {
+      const text = $("inputText").value;
+      const t0 = performance.now();
+      const res = await runFuriganaDocument(
+        ort,
+        sessionPair,
+        text,
+        lexicon,
+        charVocab,
+        kanaVocab,
+        splitter,
+        {
+          lexicalFeatDim: modelMeta.lexical_feat_dim ?? 8,
+          transitions: modelMeta.transitions ?? null,
+          numeralMode: "all",
+          padBuckets: useWebgpu,
+          prune: true,
+          skipForced: true,
+        }
+      );
+      const dt = Math.round(performance.now() - t0);
+      $("rubyOut").innerHTML = formatHtmlRuby(res.furigana);
+      $("bracketOut").textContent = formatBracketed(res.furigana);
+      $("metrics").textContent = `${dt} ms total (ONNX: ${Math.round(res.onnxMs)} ms)`;
+    });
+  </script>
+</body>
+</html>

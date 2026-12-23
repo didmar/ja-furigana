@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+node_modules/
+extension/vendor/
+extension/assets/
+*.xpi
+*.zip

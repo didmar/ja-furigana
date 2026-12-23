@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>ja-furigana</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --danger: #b91c1c;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 344px;
+      padding: 12px 14px 14px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand img { width: 24px; height: 24px; border-radius: 5px; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .pill.ready { color: #86efac; border-color: #166534; background: #052e16; }
+    .pill.loading { color: #fde68a; border-color: #92400e; background: #451a03; }
+    .pill.error { color: #fca5a5; border-color: #991b1b; background: #450a0a; }
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    button {
+      font: inherit;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 8px 10px;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.full { grid-column: 1 / -1; }
+    button.secondary {
+      background: var(--panel);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover:not(:disabled) { background: #273549; }
+    button.warn {
+      background: #b45309;
+      border-color: #d97706;
+      color: #fff;
+    }
+    button.warn:hover:not(:disabled) { background: #92400e; }
+    button.hidden { display: none; }
+    button.danger {
+      background: transparent;
+      border-color: #7f1d1d;
+      color: #fca5a5;
+    }
+    button.danger:hover:not(:disabled) { background: #450a0a; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      margin-bottom: 10px;
+    }
+    .field { margin-bottom: 8px; }
+    .field:last-child { margin-bottom: 0; }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .field-label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    select {
+      width: 100%;
+      font: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+      margin-top: 5px;
+    }
+    .status-box { font-size: 12px; color: var(--muted); }
+    .status-line { color: var(--text); font-weight: 500; word-break: break-word; }
+    .sub-line { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-word; }
+    .progress-wrap {
+      height: 5px;
+      background: #0b1220;
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 7px;
+      display: none;
+    }
+    .progress-wrap.visible { display: block; }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #38bdf8;
+      transition: width 0.15s ease-out;
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .hint kbd {
+      background: #1e293b;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 0 4px;
+      font-family: ui-monospace, monospace;
+      font-size: 10px;
+      color: var(--text);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <img src="icons/icon-48.png" alt="" />
+      <span>ja-furigana</span>
+    </div>
+    <span id="modelPill" class="pill">Idle</span>
+  </div>
+
+  <div class="actions">
+    <button id="annotateBtn" class="full">Annotate Page</button>
+    <button id="stopBtn" class="full warn hidden">Stop Annotation</button>
+    <button id="selectionBtn" class="secondary">Selection Only</button>
+    <button id="clearBtn" class="danger">Remove Furigana</button>
+  </div>
+
+  <div class="panel status-box">
+    <div id="statusLine" class="status-line">Ready</div>
+    <div id="subLine" class="sub-line">Runs locally in your browser (weights cached offline)</div>
+    <div id="progressWrap" class="progress-wrap">
+      <div id="progressBar" class="progress-bar"></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="field">
+      <label class="field-label" for="presetSelect">Model &amp; Backend</label>
+      <select id="presetSelect"></select>
+    </div>
+    <div class="field-row">
+      <div>
+        <label class="field-label" for="workersSelect">CPU Workers</label>
+        <select id="workersSelect">
+          <option value="auto">Auto (multi-core)</option>
+          <option value="1">1 core (low RAM)</option>
+          <option value="2">2 cores</option>
+          <option value="4">4 cores</option>
+          <option value="6">6 cores</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="numeralSelect">Arabic Numerals</label>
+        <select id="numeralSelect">
+          <option value="all">All numbers</option>
+          <option value="counters">Counters only</option>
+          <option value="jukujikun_only">Kanji only</option>
+        </select>
+      </div>
+    </div>
+    <label class="check-row">
+      <input id="autoAnnotateCheck" type="checkbox" checked />
+      <span>Auto-annotate Japanese pages</span>
+    </label>
+    <label class="check-row">
+      <input id="viewportCheck" type="checkbox" checked />
+      <span>Viewport-first (annotate lazily as you scroll)</span>
+    </label>
+    <label class="check-row">
+      <input id="highlightCheck" type="checkbox" checked />
+      <span>Underline low-confidence spans (&lt;70%)</span>
+    </label>
+  </div>
+
+  <div class="hint">
+    Hover furigana for confidence &amp; alternatives · Toggle: <kbd>Alt+Shift+F</kbd>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

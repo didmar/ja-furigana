@@ -1,0 +1,21 @@
+/* ja-furigana injected furigana styles */
+
+ruby[data-ja-furigana="1"] {
+  ruby-position: over;
+  ruby-align: center;
+}
+
+ruby[data-ja-furigana="1"] > rt {
+  font-size: 0.56em;
+  line-height: 1.1;
+  font-weight: 400;
+  opacity: 0.9;
+  user-select: none;
+  -moz-user-select: none;
+}
+
+html.ja-furigana-highlight-low ruby[data-ja-furigana="1"].ja-furigana-low {
+  background: rgba(245, 158, 11, 0.16);
+  border-bottom: 1px dashed rgba(217, 119, 6, 0.85);
+  border-radius: 2px;
+}
