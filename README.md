@@ -2,7 +2,7 @@
 
 Context-aware Japanese furigana & kanji-to-kana reading inference runtime (JavaScript/WebGPU/WASM + lightweight ONNX-only Python package) and Firefox browser extension for the **[`didmar/ja-furigana`](https://huggingface.co/didmar/ja-furigana)** Lattice-CRF models.
 
-- **Try it live in your browser:** **[didmar.github.io/ja-furigana](https://didmar.github.io/ja-furigana/)** (downloads & caches weights once from Hugging Face; runs 100% locally).
+- **Try it live in your browser:** **[didiermarin.com/ja-furigana](https://didiermarin.com/ja-furigana/)** (downloads & caches weights once from Hugging Face; runs 100% locally).
 - **100% local inference:** Runs directly in Firefox (multi-core WASM or WebGPU) or locally via Python / Node.js ONNX Runtime — no server required.
 - **Context-aware disambiguation:** Resolves heteronyms (`生物` *なまもの* vs. *せいぶつ*, `日本橋` *にほんばし* vs. *にっぽんばし*), numeral + counter sandhi (`4月1日` *しがつついたち* vs. `1日3回` *いちにちさんかい*, `20日` *はつか*), and particle readings (`は`/`へ`/`を`).
 - **Fast split ONNX runtime:** Runs the character encoder once per window and scores pruned, length-bucketed lattice nodes (eliminating ~80% padding waste and skipping forced spans losslessly).
